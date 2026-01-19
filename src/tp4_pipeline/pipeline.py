@@ -5,6 +5,7 @@ from typing import Any, Dict
 
 from .config import Settings
 from .football import fetch_football_html, parse_and_clean_football
+from .inpc import extract_table2_from_pdf
 
 # Budget peut rester en FAIL pour l’instant (site JS)
 try:
@@ -68,7 +69,9 @@ def run_pipeline(settings: Settings, logger) -> Dict[str, Any]:
             timeout=settings.http_timeout_seconds,
         )
         df = parse_and_clean_football(html)
-        df.to_csv(out_dir / "football_results.csv", index=False, encoding="utf-8")
+
+        # si ton TP attend un nom spécifique, garde celui-là
+        df.to_csv(out_dir / "rim_championnat_results.csv", index=False, encoding="utf-8")
 
         kpi["sources"]["football"] = {
             "status": "SUCCESS",
@@ -76,10 +79,28 @@ def run_pipeline(settings: Settings, logger) -> Dict[str, Any]:
             "missing_values": int(df.isna().sum().sum()),
             "error": "",
         }
-        logger.info("Football OK -> football_results.csv")
+        logger.info("Football OK -> rim_championnat_results.csv")
     except Exception as e:
         kpi["sources"]["football"] = {"status": "FAIL", "rows": 0, "missing_values": 0, "error": str(e)}
         logger.exception("Échec football")
+
+    # ---------------- INPC (PDF local) ----------------
+    try:
+        logger.info("Récupération des données INPC (PDF local) ...")
+        pdf_path = Path("/app/data/inpc/inpc_dec_2025.pdf")
+        df_inpc = extract_table2_from_pdf(pdf_path)
+        df_inpc.to_csv(out_dir / "inpc_table2.csv", index=False, encoding="utf-8")
+
+        kpi["sources"]["inpc"] = {
+            "status": "SUCCESS",
+            "rows": int(len(df_inpc)),
+            "missing_values": int(df_inpc.isna().sum().sum()),
+            "error": "",
+        }
+        logger.info("INPC OK -> inpc_table2.csv")
+    except Exception as e:
+        kpi["sources"]["inpc"] = {"status": "FAIL", "rows": 0, "missing_values": 0, "error": str(e)}
+        logger.exception("Échec INPC")
 
     # ---------------- Rapport + KPI ----------------
     report_lines = [
