@@ -1,0 +1,7 @@
+_pycache__/
+*.pyc
+.venv/
+.env
+shared_out/*
+!shared_out/.gitkeep
+.DS_Store
